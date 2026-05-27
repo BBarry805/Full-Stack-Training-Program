@@ -1,0 +1,15 @@
+node_modules/
+.next/
+dist/
+build/
+.env
+.env.local
+.env.*
+*.lock
+*.log
+__pycache__/
+.pytest_cache/
+venv/
+.venv/
+coverage/
+.DS_Store
