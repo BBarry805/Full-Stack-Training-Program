@@ -27,7 +27,7 @@ print(f'The area of a circle with radius {r} is {ans:.2f}')
 # BONUS: Call your local LLM to explain f-strings (works with or without `requests`).
 import requests
 
-def ask(prompt: str, model: str = "qwen3.6:27b") -> str:
+def ask(prompt: str, model: str = "qwen2.5-coder:7b") -> str:
     response = requests.post(
         "http://localhost:11434/api/generate",
         json={"model": model, "prompt": prompt, "stream": False},
