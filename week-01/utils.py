@@ -1,166 +1,149 @@
-from ast import Num
-from math import pi
-import requests
+"""Shared utilities for week-01 exercises."""
 
-# DAY 2: FUNCTIONS
-
-# Exercise 1: Hardcode name='Brandon', age=28. Print: 'Hello Brandon! In 10 years you'll be 38.'
-def whoami(name, age):
-    print(f'Hello {name}! In 10 years I will be 51.')
-whoami("Brandon", 41)
-
-# Exercise 2: Celsius to Fahrenheit converter. Test: 0→32, 100→212, 37→98.6.
-def celcius2farenheit(temp_c):
-    temp_f = ((temp_c * 9/5) + 32)
-    print(f'{temp_c} degrees C is {temp_f} degrees F')
-
-celcius2farenheit(0)
-celcius2farenheit(100)
-celcius2farenheit(37)
-
-# Exercise 3: Area of a circle given radius=5 using math.pi. Print to 2 decimal places.
-def AreaOfCircle(r):
-    area = pi * r ** 2
-    return area
-
-r = 12
-ans = AreaOfCircle(12)
-
-print(f'The area of a circle with radius {r} is {ans:.2f}')
-
-# BONUS: Call your local LLM to explain f-strings (works with or without `requests`).
-def ask(prompt: str, model: str = "qwen2.5-coder:7b") -> str:
-    response = requests.post(
-        "http://localhost:11434/api/generate",
-        json={"model": model, "prompt": prompt, "stream": False},
-    )
-    return response.json()["response"]
-
-print(ask("Explain Python f-strings in 3 sentences"))
-
-# Exercise 3: Area of a circle given radius=5 using math.pi. Print to 2 decimal places.
-def AreaOfCircle(r):
-    area = pi * r ** 2
-    return area
-
-r = 12
-ans = AreaOfCircle(12)
-
-print(f'The area of a circle with radius {r} is {ans:.2f}')
-
-# BONUS: Call your local LLM to explain f-strings (works with or without `requests`).
-
-def ask(prompt: str, model: str = "qwen2.5-coder:7b") -> str:
-    response = requests.post(
-        "http://localhost:11434/api/generate",
-        json={"model": model, "prompt": prompt, "stream": False},
-    )
-    return response.json()["response"]
-
-print(ask("Explain Python f-strings in 3 sentences"))
+OLLAMA_URL = "http://localhost:11434/api/generate"
+DEFAULT_MODEL = "qwen3.6:27b"
+DEFAULT_TIMEOUT = 120
 
 
-###~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def ask_ollama(
+    prompt: str,
+    model: str = DEFAULT_MODEL,
+    temperature: float = 0.7,
+) -> str:
+    payload = {
+        "model": model,
+        "prompt": prompt,
+        "stream": False,
+        "options": {"temperature": temperature},
+    }
+
+    try:
+        import httpx  # type: ignore
+
+        try:
+            with httpx.Client(timeout=DEFAULT_TIMEOUT) as client:
+                response = client.post(OLLAMA_URL, json=payload)
+                response.raise_for_status()
+                text = response.json()["response"]
+        except httpx.ConnectError as exc:
+            raise ConnectionError(
+                "Ollama is not reachable at http://localhost:11434. "
+                "Start it with: ollama serve"
+            ) from exc
+    except ModuleNotFoundError:
+        import json
+        import urllib.error
+        import urllib.request
+
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            OLLAMA_URL,
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
+                body = resp.read().decode("utf-8")
+        except urllib.error.URLError as exc:
+            raise ConnectionError(
+                "Ollama is not reachable at http://localhost:11434. "
+                "Start it with: ollama serve"
+            ) from exc
+        text = json.loads(body)["response"]
+
+    return text.strip()
 
 
-# DAY 3: CONDITIONALS
-# FizzBuzz Game - FizzBuzz 1-100: multiples of 3→Fizz, 5→Buzz, both→FizzBuzz.
-def FizzBuzz(num):
-    for num in range(1,num+1):
-        if num % 3 == 0:
-            print(num, 'Fizz')
-        if num % 5 == 0:
-            print(num, 'Buzz')
-        if num % 3 == 0 and num % 5 == 0:
-            print(num, 'FizzBuzz')
-
-FizzBuzz(67)
+def batch_ask(
+    prompts: list[str],
+    model: str = "qwen2.5-coder:7b",
+    temperature: float = 0.7,
+) -> list[str]:
+    return [
+        ask_ollama(prompt, model=model, temperature=temperature)
+        for prompt in prompts
+    ]
 
 
-# Grade Calcualtor - calculate_grade(score): 90-100→A, 80-89→B, 70-79→C, 60-69→D, <60→F. Test all boundaries.
-def GradeCalculator(num):
-    if num >= 90:
-        return str('A')
-    if num >= 80 and num < 90:
-        return str('B')
-    if num >= 70 and num < 80:
-        return str('C')
-    if num >= 60 and num < 70:
-        return str('D')
-    if num < 60:
-        return str('F')
-
-print(GradeCalculator(95))
-print(GradeCalculator(80))
-print(GradeCalculator(79))
-print(GradeCalculator(67))
-print(GradeCalculator(20))
+def classify_llm_response(text: str) -> str:
+    length = len(text)
+    if length < 5:
+        return "empty"
+    if length < 100:
+        return "short"
+    if length < 1000:
+        return "normal"
+    return "long"
 
 
-# Leap Year Checker - classify_llm_response(text): return 'empty' if len<5, 'short' if len<100, 'normal' if len<1000, 'long' otherwise. You'll use this pattern constantly.
-def LeapYear(year):
-    if (year % 4 == 0) and (year % 100 != 0) or (year % 400 == 0):
-        return print(f'{year} is a leap year')
-    else:
-        return print(f'{year} is not a leap year')
-
-print(LeapYear(1947))
-print(LeapYear(2024))
-print(LeapYear(1986))
-
-# classify_llm_response(text): return 'empty' if len<5, 'short' if len<100, 'normal' if len<1000, 'long' otherwise. You'll use this pattern constantly.
-
-def ask(prompt: str, model: str = "qwen2.5-coder:7b") -> str:
-    response = requests.post(
-        "http://localhost:11434/api/generate",
-        json={"model": model, "prompt": prompt, "stream": False},
-    )
-
-    answer = response.json()["response"]
-
-    if len(answer) < 5:
-        return str("empty: " + answer)
-
-    elif len(answer) < 100:
-        return str("short: " + answer)
-
-    elif len(answer) < 1000:
-        return str("normal: " + answer)
-
-    else:
-        return str("long: " + answer)
-
-print(ask("When was the United States Marine Corps founded?"))
+# --- Day 2 ---
 
 
-###~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def whoami(name: str, age: int) -> str:
+    return f"Hello {name}! In 10 years you will be {age + 10}."
 
 
-# DAY 4: FUNCTIONS
-# Multiplication Table -> Print a formatted 12x12 multiplication table using nested loops.
-def MultiplicationTable(size):
-    for number in range(1, size+1):
-        for product in range(number, number * 13, number):
+def celsius_to_fahrenheit(temp_c: float) -> float:
+    return (temp_c * 9 / 5) + 32
+
+
+def area_of_circle(r: float) -> float:
+    from math import pi
+
+    return pi * r**2
+
+
+# --- Day 3 ---
+
+
+def fizzbuzz(limit: int = 100) -> None:
+    for num in range(1, limit + 1):
+        if num % 15 == 0:
+            print(f"{num} FizzBuzz")
+        elif num % 3 == 0:
+            print(f"{num} Fizz")
+        elif num % 5 == 0:
+            print(f"{num} Buzz")
+        else:
+            print(num)
+
+
+def calculate_grade(score: int) -> str:
+    if score >= 90:
+        return "A"
+    if score >= 80:
+        return "B"
+    if score >= 70:
+        return "C"
+    if score >= 60:
+        return "D"
+    return "F"
+
+
+def is_leap_year(year: int) -> bool:
+    return (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)
+
+
+# --- Day 4 ---
+
+
+def print_multiplication_table(size: int = 12) -> None:
+    for number in range(1, size + 1):
+        for product in range(number, number * (size + 1), number):
             print(f"{product:>4d}", end="")
         print()
-MultiplicationTable(10)
 
 
-# Sum all even numbers 1-1000 using a loop. Answer: 250500.
-def NumSum(num):
-    val = 0
-    for num in range(2, num+1, 2):  # or: if num % 2 == 0
-        val += num
-    print(f' Sum of all even numbers from 1 to 1000 is {val}')
-NumSum(1000)
+def sum_evens_up_to(limit: int = 1000) -> int:
+    return sum(num for num in range(2, limit + 1, 2))
 
-# print_triangle(height): left-aligned asterisk triangle.
+
 def print_triangle(height: int) -> None:
-    for val in range(1, height + 1):
-        print("*" * val)
-print_triangle(12)
+    for row in range(1, height + 1):
+        print("*" * row)
 
-# find_largest(nums): largest without max(). Test: [3,41,12,9,74] → 74.
+
 def find_largest(nums: list[int]) -> int:
     if len(nums) == 0:
         raise ValueError("nums must not be empty")
@@ -170,46 +153,37 @@ def find_largest(nums: list[int]) -> int:
         if n > largest:
             largest = n
     return largest
-print(find_largest([3, 41, 12, 9, 74]))
-
-# AI PATTERN: Write batch_ask(prompts: list[str]) that loops through a list of prompts and collects responses. Use httpx (not async yet). This is how you'll run prompt evaluations.
-def batch_ask(prompts: list[str], model: str = "qwen2.5-coder:7b") -> list[str]:
-    url = "http://localhost:11434/api/generate"
-    responses: list[str] = []
-
-    # Prefer httpx if installed (as requested), otherwise fall back to stdlib.
-    try:
-        import httpx  # type: ignore
-
-        with httpx.Client(timeout=30) as client:
-            for prompt in prompts:
-                r = client.post(url, json={"model": model, "prompt": prompt, "stream": False})
-                r.raise_for_status()
-                responses.append(r.json()["response"])
-        return responses
-    except ModuleNotFoundError:
-        import json
-        import urllib.request
-
-        for prompt in prompts:
-            payload = {"model": model, "prompt": prompt, "stream": False}
-            data = json.dumps(payload).encode("utf-8")
-            req = urllib.request.Request(
-                url,
-                data=data,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                body = resp.read().decode("utf-8")
-            responses.append(json.loads(body)["response"])
-        return responses
 
 
-prompts = [
-    "How many toes does a person have?",
-    "When did humans first land on the moon?",
-    "Who is considered the worst president in recent history?",
-]
-print(batch_ask(prompts))
+# --- Day 5 ---
 
+
+def stats(numbers: list[float]) -> tuple[float, float, float]:
+    if len(numbers) == 0:
+        raise ValueError("numbers must not be empty")
+    return (sum(numbers) / len(numbers), min(numbers), max(numbers))
+
+
+def greet(name: str, greeting: str = "Hello") -> str:
+    return f"{greeting}, {name}!"
+
+
+if __name__ == "__main__":
+    print(whoami("Brandon", 41))
+    print(f"0 C -> {celsius_to_fahrenheit(0)} F")
+    print(f"Circle r=12 area: {area_of_circle(12):.2f}")
+    print(calculate_grade(95), calculate_grade(79), calculate_grade(20))
+    print(is_leap_year(2024), is_leap_year(1986))
+    print(find_largest([3, 41, 12, 9, 74]))
+    print(stats([134.0, 1242.0, 73.0]))
+    print(greet("Brandon"))
+
+    smoke_model = "qwen2.5-coder:7b"
+    answer = ask_ollama("Reply with exactly one word: green", model=smoke_model)
+    print(f"classify: {classify_llm_response(answer)!r} -> {answer!r}")
+
+    batch = batch_ask(
+        ["What is 2+2? One number only.", "Name one color. One word only."],
+        model=smoke_model,
+    )
+    print(batch)

@@ -4,8 +4,8 @@ def stats(numbers: list[float]) -> tuple[float, float, float]:
         raise ValueError("numbers must not be empty")
     return (sum(numbers) / len(numbers), min(numbers), max(numbers))
 
-
-print(stats([134.0, 1242.0, 73.0]))  # (483.0, 73.0, 1242.0)
+soln = stats([134.0, 1242.0, 73.0])  # (483.0, 73.0, 1242.0)
+print(f'mean = {soln[0]} \nmin = {soln[1]} \nmax = {soln[2]}')
 
 # Write greet(name: str, greeting: str = 'Hello') -> str with default argument.
 def greet(name: str, greeting: str = "Hello") -> str:
@@ -72,6 +72,7 @@ test_prompts = [
     "Reply with exactly one word: blue",
     "What is 2 + 2? Answer with only the number.",
     "Name one programming language. One word only.",
+    "What LLM model are you?"
 ]
 
 # Use a pulled model for smoke tests; default remains qwen3.6:27b (ollama pull qwen3.6:27b).
